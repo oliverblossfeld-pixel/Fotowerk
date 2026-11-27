@@ -1,5 +1,9 @@
-import AppKit
 import SwiftUI
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 struct Adjust: Equatable {
     var brightness = 0.0
@@ -38,7 +42,7 @@ struct ObjectLayer: Identifiable, Equatable {
         case .sticker:
             return CGSize(width: size * 1.25, height: size * 1.25)
         case .text(let t):
-            let font = Schrift.nsFont(t.font, size: size, bold: t.bold)
+            let font = Schrift.font(t.font, size: size, bold: t.bold)
             let lines = t.text.components(separatedBy: "\n")
             var w = size * 0.5
             for line in lines {
@@ -184,24 +188,32 @@ enum Schrift {
         ("mono", "Mono"),
     ]
 
-    static func nsFont(_ id: String, size: CGFloat, bold: Bool) -> NSFont {
-        let system = NSFont.systemFont(ofSize: size, weight: bold ? .bold : .regular)
+    static func font(_ id: String, size: CGFloat, bold: Bool) -> PlatformFont {
+        let system = PlatformFont.systemFont(ofSize: size, weight: bold ? .bold : .regular)
         switch id {
         case "serif":
-            return NSFont(name: bold ? "Georgia-Bold" : "Georgia", size: size) ?? system
+            return PlatformFont(name: bold ? "Georgia-Bold" : "Georgia", size: size) ?? system
         case "rund":
-            if let d = system.fontDescriptor.withDesign(.rounded), let f = NSFont(descriptor: d, size: size) {
-                return f
-            }
-            return system
+            return rounded(system, size: size)
         case "plakat":
-            return NSFont(name: "Impact", size: size) ?? system
+            return PlatformFont(name: "Impact", size: size)
+                ?? PlatformFont(name: "AvenirNextCondensed-Heavy", size: size)
+                ?? system
         case "schrift":
-            return NSFont(name: bold ? "SnellRoundhand-Bold" : "SnellRoundhand", size: size) ?? system
+            return PlatformFont(name: bold ? "SnellRoundhand-Bold" : "SnellRoundhand", size: size) ?? system
         case "mono":
-            return NSFont.monospacedSystemFont(ofSize: size, weight: bold ? .bold : .regular)
+            return PlatformFont.monospacedSystemFont(ofSize: size, weight: bold ? .bold : .regular)
         default:
             return system
         }
+    }
+
+    private static func rounded(_ system: PlatformFont, size: CGFloat) -> PlatformFont {
+        guard let descriptor = system.fontDescriptor.withDesign(.rounded) else { return system }
+        #if os(macOS)
+        return NSFont(descriptor: descriptor, size: size) ?? system
+        #else
+        return UIFont(descriptor: descriptor, size: size)
+        #endif
     }
 }

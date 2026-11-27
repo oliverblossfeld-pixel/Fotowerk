@@ -15,6 +15,15 @@ enum Bild {
 
     static func load(_ url: URL) -> CGImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return load(source)
+    }
+
+    static func load(_ data: Data) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return load(source)
+    }
+
+    private static func load(_ source: CGImageSource) -> CGImage? {
         // "Thumbnail" in voller Größe: berücksichtigt die EXIF-Drehung und begrenzt riesige Bilder.
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -68,6 +77,16 @@ enum Bild {
         let properties: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: 0.92]
         CGImageDestinationAddImage(dest, image, properties as CFDictionary)
         return CGImageDestinationFinalize(dest)
+    }
+
+    static func data(_ image: CGImage, type: UTType) -> Data? {
+        let data = NSMutableData()
+        guard let dest = CGImageDestinationCreateWithData(data, type.identifier as CFString, 1, nil) else {
+            return nil
+        }
+        let properties: [CFString: Any] = [kCGImageDestinationLossyCompressionQuality: 0.92]
+        CGImageDestinationAddImage(dest, image, properties as CFDictionary)
+        return CGImageDestinationFinalize(dest) ? data as Data : nil
     }
 
     private static func bitmap(width: Int, height: Int) -> CGContext? {

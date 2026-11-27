@@ -75,7 +75,7 @@ struct StageView: View {
             return .draw
         case .crop:
             let r = editor.crop
-            let tolerance = 22 * k
+            let tolerance = Touch.cropCorner * k
             let corners: [(west: Bool, north: Bool, x: CGFloat, y: CGFloat)] = [
                 (true, true, r.minX, r.minY),
                 (false, true, r.maxX, r.minY),
@@ -90,7 +90,7 @@ struct StageView: View {
             let key = editor.newGestureKey()
             if let s = editor.selected {
                 let h = s.handle
-                if hypot(p.x - h.x, p.y - h.y) < 16 * k {
+                if hypot(p.x - h.x, p.y - h.y) < Touch.handle * k {
                     return .handle(
                         orig: s,
                         d0: max(1, hypot(p.x - s.center.x, p.y - s.center.y)),
@@ -187,7 +187,7 @@ struct StageView: View {
         let frame = Path(CGRect(x: -b.width / 2, y: -b.height / 2, width: b.width, height: b.height))
         g.stroke(frame, with: .color(.black.opacity(0.45)), lineWidth: 3 * k)
         g.stroke(frame, with: .color(.white), style: StrokeStyle(lineWidth: 1.5 * k, dash: [6 * k, 4 * k]))
-        let r = 7 * k
+        let r = Touch.knob * k
         let knob = Path(ellipseIn: CGRect(x: b.width / 2 - r, y: b.height / 2 - r, width: 2 * r, height: 2 * r))
         g.fill(knob, with: .color(teal))
         g.stroke(knob, with: .color(.white), lineWidth: 2 * k)

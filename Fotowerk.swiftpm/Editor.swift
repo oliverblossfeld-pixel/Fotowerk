@@ -1,5 +1,9 @@
-import AppKit
 import SwiftUI
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 import UniformTypeIdentifiers
 
 enum Tool: String, CaseIterable, Identifiable {
@@ -59,6 +63,8 @@ final class Editor: ObservableObject {
     @Published var brushColor = Color(red: 1, green: 0.23, blue: 0.36)
     @Published var brushWidth = 14.0
     @Published var errorText: String?
+    /// Kurze Rückmeldung in der Fußzeile (z. B. nach dem Sichern).
+    @Published var notice: String?
 
     private var past: [Snapshot] = []
     private var future: [Snapshot] = []
@@ -95,16 +101,20 @@ final class Editor: ObservableObject {
 
     // MARK: Laden
 
-    func openPanel() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.image]
-        panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let url = panel.url { open(url) }
-    }
-
     func open(_ url: URL) {
+        // Dateien aus der Dateien-App (iPad) brauchen eine ausdrückliche Zugriffsfreigabe.
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
         guard let image = Bild.load(url) else {
             errorText = "„\(url.lastPathComponent)“ konnte nicht als Bild geöffnet werden."
+            return
+        }
+        load(Snapshot(base: image))
+    }
+
+    func open(data: Data) {
+        guard let image = Bild.load(data) else {
+            errorText = "Dieses Bild konnte nicht geöffnet werden."
             return
         }
         load(Snapshot(base: image))
@@ -120,6 +130,7 @@ final class Editor: ObservableObject {
         lastKey = nil
         selectedID = nil
         tool = .adjust
+        notice = nil
         install(snapshot)
     }
 
@@ -282,15 +293,40 @@ final class Editor: ObservableObject {
 
     // MARK: Export
 
+    /// Fertiges Bild als PNG- oder JPG-Daten.
+    func exportData(_ type: UTType) -> Data? {
+        guard let doc, let image = Zeichnen.finalImage(doc, opaque: type == .jpeg) else { return nil }
+        return Bild.data(image, type: type)
+    }
+
+    #if os(macOS)
+    func openPanel() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.image]
+        panel.allowsMultipleSelection = false
+        if panel.runModal() == .OK, let url = panel.url { open(url) }
+    }
+
     func export(_ type: UTType) {
-        guard let doc else { return }
+        guard doc != nil else { return }
         let panel = NSSavePanel()
         panel.allowedContentTypes = [type]
         panel.nameFieldStringValue = "Fotowerk"
         guard panel.runModal() == .OK, let url = panel.url else { return }
-        guard let image = Zeichnen.finalImage(doc, opaque: type == .jpeg), Bild.write(image, to: url, type: type) else {
+        guard let data = exportData(type), (try? data.write(to: url)) != nil else {
             errorText = "Das Bild konnte nicht gespeichert werden."
             return
         }
+        notice = "Gesichert: \(url.lastPathComponent)"
     }
+    #else
+    func saveToPhotos() {
+        guard let doc, let image = Zeichnen.finalImage(doc, opaque: false) else {
+            errorText = "Das Bild konnte nicht gesichert werden."
+            return
+        }
+        UIImageWriteToSavedPhotosAlbum(UIImage(cgImage: image), nil, nil, nil)
+        notice = "In Fotos gesichert"
+    }
+    #endif
 }

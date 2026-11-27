@@ -1,5 +1,9 @@
-import AppKit
 import SwiftUI
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 /// Zeichnet ein Dokument – dieselbe Routine für die Vorschau und den Export.
 enum Zeichnen {
@@ -65,7 +69,7 @@ enum Zeichnen {
         case .sticker(let glyph):
             g.draw(Text(glyph).font(.system(size: o.size)), at: .zero)
         case .text(let t):
-            let font = Font(Schrift.nsFont(t.font, size: o.size, bold: t.bold) as CTFont)
+            let font = Font(Schrift.font(t.font, size: o.size, bold: t.bold) as CTFont)
             let lines = t.text.components(separatedBy: "\n")
             let step = o.size * Schrift.lineHeight
             let y0 = -CGFloat(lines.count - 1) * step / 2
@@ -87,8 +91,19 @@ enum Zeichnen {
     }
 
     private static func contrast(to color: Color) -> Color {
+        var r: CGFloat = 0
+        var g: CGFloat = 0
+        var b: CGFloat = 0
+        #if os(macOS)
         guard let c = NSColor(color).usingColorSpace(.sRGB) else { return .black }
-        let lum = 0.299 * c.redComponent + 0.587 * c.greenComponent + 0.114 * c.blueComponent
+        r = c.redComponent
+        g = c.greenComponent
+        b = c.blueComponent
+        #else
+        var a: CGFloat = 0
+        guard UIColor(color).getRed(&r, green: &g, blue: &b, alpha: &a) else { return .black }
+        #endif
+        let lum = 0.299 * r + 0.587 * g + 0.114 * b
         return lum > 0.55 ? .black : .white
     }
 
