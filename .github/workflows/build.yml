@@ -1,0 +1,36 @@
+name: Bauen
+
+on:
+  push:
+    branches: [claude/brave-edison-gkdfad, main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Mac-App bauen
+        run: ./Mac/build.sh
+      - name: iPad-Code prüfen
+        run: |
+          xcrun -sdk iphonesimulator swiftc -swift-version 5 \
+            -target arm64-apple-ios17.0-simulator -parse-as-library -typecheck \
+            $(ls Fotowerk.swiftpm/*.swift | grep -v Package.swift)
+      - name: App verpacken
+        run: ditto -c -k --keepParent Fotowerk.app Fotowerk-Mac.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Fotowerk-Mac
+          path: Fotowerk-Mac.zip
+      - name: Als Download bereitstellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete aktuell --yes --cleanup-tag || true
+          gh release create aktuell Fotowerk-Mac.zip --target "$GITHUB_SHA" --prerelease \
+            --title "Fotowerk für Mac (aktueller Stand)" \
+            --notes "ZIP laden, entpacken und Fotowerk.app in den Ordner Programme ziehen. Beim ersten Start: Rechtsklick auf die App und Öffnen wählen."
